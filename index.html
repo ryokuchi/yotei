@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="予定表・FAX">
 <title>訪問予定表・FAX送信票</title>
 <style>
@@ -43,6 +42,7 @@
   .ent .wide { grid-column:1 / -1; display:flex; gap:6px; }
   .ent .wide input { flex:1; }
   .hint { font-size:13px; color:var(--sub); margin:4px 0 0; line-height:1.5; }
+  .sa-note { margin:12px 16px 0; padding:10px 14px; background:#fff; border:1px solid var(--main); border-radius:8px; font-size:14px; line-height:1.6; }
   details summary { cursor:pointer; color:var(--main); font-weight:700; font-size:15px; }
   details[open] summary { margin-bottom:10px; }
 
@@ -80,7 +80,7 @@
 
   @media print {
     body { background:#fff; }
-    header.bar, .forms { display:none !important; }
+    header.bar, .forms, .sa-note { display:none !important; }
     main { display:block; padding:0; }
     .stage { overflow:visible; height:auto !important; }
     .sheet { zoom:1 !important; box-shadow:none; padding:0; width:auto !important; }
@@ -103,6 +103,7 @@
   <button type="button" class="btn main" id="printBtn">印刷・PDFにする</button>
 </header>
 
+<p id="saNote" class="sa-note" hidden>ホーム画面のアイコンから開いた画面では、印刷のボタンが動かないことがあります。動かないときは、Safariでこのページを開いて印刷してください。</p>
 <main>
   <div class="forms">
 
@@ -231,7 +232,7 @@
   var KEY = 'houkan-forms-v1';
   var WD = ['日','月','火','水','木','金','土'];
   var WD_ORDER = [1,2,3,4,5,6,0];
-  var KINDS = ['看護','リハビリ','お休み','緊急対応のみ','受診',''];
+  var KINDS = ['看護','リハビリ','リハビリ(ST)'];
   var SITES = {
     toyonaka: { label:'豊中事業所', name:'緑地公園訪問看護ステーション', zip:'561-0872', addr:'大阪府豊中市寺内2-11-27-101', tel:'06-6152-7902', fax:'06-6152-7903', mobile:'080-4494-3131', no:'2764090508' },
     suita:    { label:'吹田サテライト', name:'緑地公園訪問看護ステーション 吹田サテライト', zip:'565-0831', addr:'大阪府吹田市五月が丘東10-8', tel:'06-6170-7307', fax:'06-6170-7306', mobile:'', no:'2764090508' },
@@ -303,9 +304,10 @@
           + '<input type="time" aria-label="開始" data-day="'+d.key+'" data-i="'+i+'" data-f="time" value="'+esc(e.time)+'">'
           + '<input type="time" aria-label="終了（なくてもよい）" data-day="'+d.key+'" data-i="'+i+'" data-f="end" value="'+esc(e.end)+'">'
           + '<select aria-label="内容" data-day="'+d.key+'" data-i="'+i+'" data-f="kind">'
-          + KINDS.map(function(k){ return '<option value="'+k+'"'+(e.kind===k?' selected':'')+'>'+(k||'（書かない）')+'</option>'; }).join('')
+          + KINDS.map(function(k){ return '<option value="'+k+'"'+(e.kind===k?' selected':'')+'>'+k+'</option>'; }).join('')
           + '</select>'
           + '<input aria-label="担当など" placeholder="担当など（例：高田PT）" data-day="'+d.key+'" data-i="'+i+'" data-f="staff" value="'+esc(e.staff)+'" autocomplete="off">'
+          + '<div class="wide"><input aria-label="追記" placeholder="追記（例：隔週、第2・4週）" data-day="'+d.key+'" data-i="'+i+'" data-f="note" value="'+esc(e.note)+'" autocomplete="off"></div>'
           + '<div class="wide"><span class="hint" style="flex:1;margin:0">左：開始　右：終了（なくてもよい）</span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
           + '</div>';
       }).join('');
@@ -316,7 +318,7 @@
   /* ---- 出力：訪問予定表 ---- */
   function cellText(e){
     var t = tm(e.time) ? tm(e.time)+'～'+tm(e.end) : '';
-    return [t, e.kind, e.staff].filter(function(x){ return x && String(x).trim(); }).join('\n');
+    return [t, e.kind, e.staff, e.note].filter(function(x){ return x && String(x).trim(); }).join('\n');
   }
   function renderSched(){
     var s=S.sched, st=site(), days=dayList(), el=$('#sheet-sched');
@@ -426,10 +428,13 @@
   document.addEventListener('click', function(ev){
     var b=ev.target.closest('button'); if (!b) return;
     if (b.dataset.tab) { S.tab=b.dataset.tab; showTab(); renderOut(); }
-    else if (b.dataset.act==='add') { (S.sched.cells[b.dataset.day] = S.sched.cells[b.dataset.day] || []).push({ time:'', end:'', kind:'看護', staff:'' }); renderDays(); renderOut(); }
+    else if (b.dataset.act==='add') { (S.sched.cells[b.dataset.day] = S.sched.cells[b.dataset.day] || []).push({ time:'', end:'', kind:'看護', staff:'', note:'' }); renderDays(); renderOut(); }
     else if (b.dataset.act==='del') { S.sched.cells[b.dataset.day].splice(+b.dataset.i,1); renderDays(); renderOut(); }
     else if (b.dataset.tpl) { S.fax.body = S.fax.body.trim() ? S.fax.body.replace(/\s+$/,'')+'\n\n'+TPL[b.dataset.tpl] : TPL[b.dataset.tpl]; $('#faxBody').value=S.fax.body; renderOut(); }
-    else if (b.id==='printBtn') { fit(); window.print(); }
+    else if (b.id==='printBtn') {
+      fit();
+      try { window.print(); } catch(e) { alert('印刷の画面を開けませんでした。Safariの「共有」→「プリント」を使ってください。'); }
+    }
     else if (b.id==='saveBtn') {
       var title = S.tab==='sched' ? S.sched.name.trim() : [S.fax.toOrg.trim(), S.fax.subject.trim()].filter(Boolean).join('／');
       if (!title) { alert(S.tab==='sched' ? '利用者の名前を入れてから保存してください。' : '送信先か件名を入れてから保存してください。'); return; }
@@ -456,6 +461,7 @@
   window.addEventListener('resize', fit);
   window.addEventListener('beforeprint', fit);
 
+  if (navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) $('#saNote').hidden = false;
   all();
 })();
 </script>
