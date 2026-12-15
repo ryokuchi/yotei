@@ -21,6 +21,7 @@
   button, select, input, textarea { font:inherit; color:inherit; }
   .btn { border:1px solid var(--line); background:#fff; border-radius:8px; padding:10px 14px; min-height:44px; }
   .btn.main { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; padding:10px 22px; }
+  .btn.save { border:2px solid var(--main); color:var(--main); font-weight:700; padding:10px 22px; }
   .btn.small { min-height:36px; padding:6px 10px; font-size:14px; }
   main { display:grid; grid-template-columns:minmax(340px,430px) 1fr; gap:16px; padding:16px; align-items:start; }
   @media (max-width:860px){ main { grid-template-columns:1fr; } }
@@ -107,6 +108,7 @@
   </div>
   <select id="site" class="btn" aria-label="事業所・サテライト"></select>
   <span class="grow"></span>
+  <button type="button" class="btn save" id="saveBtnTop">保存する</button>
   <button type="button" class="btn main" id="printBtn">印刷・PDFにする</button>
 </header>
 
@@ -198,13 +200,14 @@
     </section>
 
     <div class="panel">
-      <h2>保存した内容（このiPadの中だけ）</h2>
+      <h2>保存（このiPadの中だけ）</h2>
+      <button type="button" class="btn main" id="saveBtn" style="width:100%">いまの内容を保存する</button>
+      <p class="hint" style="margin-bottom:12px">ページを閉じると、入力した内容は消えます。次も使う内容は、保存してください。同じ名前で保存すると、上書きされます。</p>
       <div class="row">
-        <select id="savedSel" class="btn" style="flex:2"></select>
+        <select id="savedSel" class="btn" style="flex:2" aria-label="保存した内容"></select>
         <button type="button" class="btn" id="loadBtn">開く</button>
       </div>
       <div class="row" style="margin-top:8px">
-        <button type="button" class="btn" id="saveBtn">いまの内容を保存</button>
         <button type="button" class="btn" id="delBtn">選んだものを消す</button>
         <button type="button" class="btn" id="clearBtn">入力を空にする</button>
       </div>
@@ -262,13 +265,12 @@
   try {
     var raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (raw) {
-      S.tab = raw.tab || S.tab; S.site = SITES[raw.site] ? raw.site : S.site;
-      S.sched = Object.assign(blankSched(), raw.sched || {});
-      S.fax = Object.assign(blankFax(), raw.fax || {});
+      /* 入力中の内容は引き継がない（開くたびに空から）。残すのは、選んだ事業所・連絡先の直し・保存した内容だけ */
+      S.site = SITES[raw.site] ? raw.site : S.site;
       S.sites = raw.sites || {}; S.saved = raw.saved || [];
     }
   } catch(e){}
-  function persist(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+  function persist(){ try { localStorage.setItem(KEY, JSON.stringify({ site:S.site, sites:S.sites, saved:S.saved })); } catch(e){} }
 
   function $(s){ return document.querySelector(s); }
   function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
@@ -469,7 +471,7 @@
       fit();
       try { window.print(); } catch(e) { alert('印刷の画面を開けませんでした。Safariの「共有」→「プリント」を使ってください。'); }
     }
-    else if (b.id==='saveBtn') {
+    else if (b.id==='saveBtn' || b.id==='saveBtnTop') {
       var title = S.tab==='sched' ? S.sched.name.trim() : [S.fax.toOrg.trim(), S.fax.subject.trim()].filter(Boolean).join('／');
       if (!title) { alert(S.tab==='sched' ? '利用者の名前を入れてから保存してください。' : '送信先か件名を入れてから保存してください。'); return; }
       title += '（'+SITES[S.site].label+'）';
