@@ -211,6 +211,13 @@
         <button type="button" class="btn" id="delBtn">選んだものを消す</button>
         <button type="button" class="btn" id="clearBtn">入力を空にする</button>
       </div>
+      <h2 style="margin-top:16px">控え（消えたときのために）</h2>
+      <div class="row">
+        <button type="button" class="btn" id="expBtn">保存した内容を書き出す</button>
+        <button type="button" class="btn" id="impBtn">書き出したファイルを読み込む</button>
+      </div>
+      <input type="file" id="impFile" hidden>
+      <p class="hint">書き出すと、保存した内容がファイル1つになります。「ファイルに保存」で置き場所を選んでください。別のiPadで読み込むこともできます。ファイルには利用者の名前と予定が入ります。</p>
     </div>
 
     <div class="panel">
@@ -492,8 +499,60 @@
       if (!confirm('いまの入力を空にします。保存した内容は消えません。よろしいですか？')) return;
       S[S.tab] = S.tab==='sched' ? blankSched() : blankFax(); all();
     }
+    else if (b.id==='expBtn') {
+      if (!S.saved.length) { alert('保存した内容がまだありません。'); return; }
+      var txt = JSON.stringify({ app:'houkan-forms', version:1, exported:today(), saved:S.saved }, null, 1);
+      var fname = '予定表FAX_保存した内容_'+today()+'.json', file = null;
+      try { file = new File([txt], fname, { type:'application/json' }); } catch(e){}
+      if (file && navigator.maxTouchPoints>0 && navigator.canShare && navigator.canShare({ files:[file] })) {
+        navigator.share({ files:[file] }).catch(function(err){ if (!err || err.name!=='AbortError') download(txt, fname); });
+      } else download(txt, fname);
+    }
+    else if (b.id==='impBtn') { $('#impFile').value=''; $('#impFile').click(); }
     else if (b.id==='siteReset') { delete S.sites[S.site]; fillForm(); renderOut(); }
   });
+  /* ---- 控え（書き出し・読み込み） ---- */
+  function download(txt, fname){
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt], { type:'application/json' })); a.download=fname;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function str(v){ return v==null ? '' : String(v); }
+  function clean(x){
+    if (!x || typeof x!=='object' || (x.kind!=='sched' && x.kind!=='fax') || typeof x.title!=='string' || !x.data || typeof x.data!=='object') return null;
+    var base = x.kind==='sched' ? blankSched() : blankFax(), d = {};
+    Object.keys(base).forEach(function(k){
+      var v = x.data[k];
+      if (k==='cells') {
+        d.cells = {};
+        if (v && typeof v==='object') Object.keys(v).forEach(function(dk){
+          if (Array.isArray(v[dk])) d.cells[dk] = v[dk].filter(function(e){ return e && typeof e==='object'; }).map(function(e){ return { time:str(e.time), end:str(e.end), kind:str(e.kind), staff:str(e.staff), note:str(e.note) }; });
+        });
+      }
+      else if (k==='days') d.days = Array.isArray(v) ? v.map(Number).filter(function(n){ return n>=0 && n<=6; }) : base.days;
+      else if (typeof base[k]==='boolean') d[k] = !!v;
+      else d[k] = v==null ? base[k] : String(v);
+    });
+    return { id:String(Date.now())+Math.random().toString(36).slice(2,8), kind:x.kind, title:x.title.slice(0,100), site:SITES[x.site] ? x.site : 'toyonaka', data:d };
+  }
+  $('#impFile').addEventListener('change', function(){
+    var f = this.files && this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try {
+        var o = JSON.parse(r.result), n = 0;
+        if (!o || o.app!=='houkan-forms' || !Array.isArray(o.saved)) throw new Error('format');
+        o.saved.forEach(function(x){
+          var it = clean(x); if (!it) return;
+          S.saved = S.saved.filter(function(y){ return !(y.kind===it.kind && y.title===it.title); });
+          S.saved.push(it); n++;
+        });
+        renderSaved(); persist();
+        alert(n+'件を読み込みました。同じ名前のものは上書きしました。');
+      } catch(e) { alert('このファイルは読み込めませんでした。このページで書き出したファイルを選んでください。'); }
+    };
+    r.readAsText(f);
+  });
+
   window.addEventListener('resize', fit);
   window.addEventListener('beforeprint', fit);
 
