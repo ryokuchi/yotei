@@ -39,6 +39,9 @@
   .day .dh { display:flex; align-items:center; justify-content:space-between; font-weight:700; margin-bottom:6px; }
   .ent { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 0; border-top:1px dashed var(--line); }
   .ent input, .ent select { width:100%; border:1px solid var(--line); border-radius:6px; padding:7px 8px; min-height:40px; background:#fff; font-size:16px; }
+  .tp { display:flex; align-items:center; gap:4px; min-width:0; }
+  .tp span { font-size:13px; color:var(--sub); white-space:nowrap; }
+  .tp select { flex:1; min-width:0; padding:7px 2px; }
   .ent .wide { grid-column:1 / -1; display:flex; gap:6px; }
   .ent .wide input { flex:1; }
   .hint { font-size:13px; color:var(--sub); margin:4px 0 0; line-height:1.5; }
@@ -87,6 +90,9 @@
     .sheet { min-height:0; overflow:hidden; break-inside:avoid; page-break-inside:avoid; }
     .sheet.land { height:auto !important; aspect-ratio:1.62 / 1; }
     .sheet.port { height:auto !important; aspect-ratio:0.72 / 1; }
+    /* 横の予定表は、縦の用紙の上で90度回して刷る（印刷の画面で向きを変えなくてよい） */
+    .stage.rot { position:relative; width:100%; height:auto !important; aspect-ratio:0.72 / 1; overflow:hidden !important; }
+    .stage.rot .sheet.land { position:absolute; top:0; left:100%; width:138.889% !important; height:auto !important; aspect-ratio:1 / 0.72; transform:rotate(90deg); transform-origin:top left; }
   }
 </style>
 <style id="pageStyle">@page { size:A4 landscape; margin:12mm; }</style>
@@ -290,6 +296,15 @@
   }
   function cellsOf(key){ return S.sched.cells[key] || []; }
 
+  /* ---- 時間の選択（5分刻み） ---- */
+  function timePick(key, i, f, val, label){
+    var a=(val||'').split(':'), h=a[0]?String(parseInt(a[0],10)):'', m=a[1]||'00', at=' data-day="'+key+'" data-i="'+i+'" data-f="'+f+'"';
+    var hs='<option value="">--</option>', ms='';
+    for (var x=0;x<24;x++) hs += '<option value="'+x+'"'+(h===String(x)?' selected':'')+'>'+x+'</option>';
+    for (var y=0;y<60;y+=5) ms += '<option value="'+p2(y)+'"'+(m===p2(y)?' selected':'')+'>'+p2(y)+'</option>';
+    return '<div class="tp"><span>'+label+'</span><select aria-label="'+label+'（時）" data-part="h"'+at+'>'+hs+'</select><span>:</span><select aria-label="'+label+'（分）" data-part="m"'+at+'>'+ms+'</select></div>';
+  }
+
   /* ---- 入力欄（予定） ---- */
   function renderDays(){
     var s=S.sched;
@@ -303,14 +318,14 @@
     $('#dayEditor').innerHTML = days.map(function(d){
       var rows = cellsOf(d.key).map(function(e,i){
         return '<div class="ent">'
-          + '<input type="time" aria-label="開始" data-day="'+d.key+'" data-i="'+i+'" data-f="time" value="'+esc(e.time)+'">'
-          + '<input type="time" aria-label="終了（なくてもよい）" data-day="'+d.key+'" data-i="'+i+'" data-f="end" value="'+esc(e.end)+'">'
+          + timePick(d.key, i, 'time', e.time, '開始')
+          + timePick(d.key, i, 'end', e.end, '終了')
           + '<select aria-label="内容" data-day="'+d.key+'" data-i="'+i+'" data-f="kind">'
           + KINDS.map(function(k){ return '<option value="'+k+'"'+(e.kind===k?' selected':'')+'>'+k+'</option>'; }).join('')
           + '</select>'
           + '<input aria-label="担当など" placeholder="担当など（例：高田PT）" data-day="'+d.key+'" data-i="'+i+'" data-f="staff" value="'+esc(e.staff)+'" autocomplete="off">'
           + '<div class="wide"><input aria-label="追記" placeholder="追記（例：隔週、第2・4週）" data-day="'+d.key+'" data-i="'+i+'" data-f="note" value="'+esc(e.note)+'" autocomplete="off"></div>'
-          + '<div class="wide"><span class="hint" style="flex:1;margin:0">左：開始　右：終了（なくてもよい）</span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
+          + '<div class="wide"><span class="hint" style="flex:1;margin:0">終了は入れなくてもかまいません</span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
           + '</div>';
       }).join('');
       return '<div class="day"><div class="dh"><span>'+esc(d.full)+'</span><button type="button" class="btn small" data-act="add" data-day="'+d.key+'">追加</button></div>'+rows+'</div>';
@@ -387,7 +402,8 @@
     var wmm = (S.tab==='sched' && S.sched.orient!=='port') ? 297 : 210;
     var px = wmm * 96 / 25.4, w = $('#stage').clientWidth;
     sh.style.zoom = Math.min(1, w/px);
-    $('#pageStyle').textContent = '@page { size:A4 '+(wmm===297?'landscape':'portrait')+'; margin:12mm; }';
+    $('#stage').classList.toggle('rot', wmm===297);
+    $('#pageStyle').textContent = '@page { size:A4 portrait; margin:12mm; }';
   }
   function shrink(){
     if (S.tab==='fax') {
@@ -434,7 +450,9 @@
     } else if (el.dataset.wd!==undefined) {
       var d=+el.dataset.wd, a=S.sched.days.filter(function(x){ return x!==d; }); if (el.checked) a.push(d); S.sched.days=a; renderDays();
     } else if (el.dataset.day) {
-      S.sched.cells[el.dataset.day][+el.dataset.i][el.dataset.f] = el.value;
+      var val = el.value;
+      if (el.dataset.part) { var ss = el.closest('.tp').querySelectorAll('select'); val = ss[0].value ? ss[0].value+':'+ss[1].value : ''; }
+      S.sched.cells[el.dataset.day][+el.dataset.i][el.dataset.f] = val;
     } else if (el.dataset.sf) {
       (S.sites[S.site] = S.sites[S.site] || {})[el.dataset.sf] = el.value;
     } else if (el.id==='site') { S.site = el.value; fillForm(); }
