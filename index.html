@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="予定表・FAX">
+<title>訪問予定表・FAX送信票</title>
+<style>
+  :root { --main:#2f6f5e; --line:#c9cdd2; --bg:#f3f4f5; --ink:#222; --sub:#666; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif; color:var(--ink); background:var(--bg); font-size:16px; }
+  header.bar { background:#fff; border-bottom:1px solid var(--line); padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; position:sticky; top:0; z-index:5; }
+  header.bar h1 { font-size:18px; margin:0; font-weight:700; }
+  .tabs { display:flex; border:1px solid var(--main); border-radius:8px; overflow:hidden; }
+  .tabs button { border:0; background:#fff; color:var(--main); padding:10px 18px; font-size:16px; font-weight:700; }
+  .tabs button.on { background:var(--main); color:#fff; }
+  .grow { flex:1; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:8px; padding:10px 14px; min-height:44px; }
+  .btn.main { background:var(--main); border-color:var(--main); color:#fff; font-weight:700; padding:10px 22px; }
+  .btn.small { min-height:36px; padding:6px 10px; font-size:14px; }
+  main { display:grid; grid-template-columns:minmax(340px,430px) 1fr; gap:16px; padding:16px; align-items:start; }
+  @media (max-width:860px){ main { grid-template-columns:1fr; } }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .panel + .panel { margin-top:12px; }
+  .panel h2 { font-size:15px; margin:0 0 10px; color:var(--main); }
+  label.f { display:block; margin-bottom:10px; font-size:14px; color:var(--sub); }
+  label.f > input, label.f > select, label.f > textarea { display:block; width:100%; margin-top:4px; border:1px solid var(--line); border-radius:8px; padding:9px 10px; min-height:44px; background:#fff; color:var(--ink); font-size:16px; }
+  textarea { resize:vertical; line-height:1.6; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; min-width:0; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .checks label { border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-height:40px; display:flex; align-items:center; gap:6px; background:#fff; font-size:15px; }
+  .checks input { width:18px; height:18px; accent-color:var(--main); }
+  .day { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; background:#fafafa; }
+  .day .dh { display:flex; align-items:center; justify-content:space-between; font-weight:700; margin-bottom:6px; }
+  .ent { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:8px 0; border-top:1px dashed var(--line); }
+  .ent input, .ent select { width:100%; border:1px solid var(--line); border-radius:6px; padding:7px 8px; min-height:40px; background:#fff; font-size:16px; }
+  .ent .wide { grid-column:1 / -1; display:flex; gap:6px; }
+  .ent .wide input { flex:1; }
+  .hint { font-size:13px; color:var(--sub); margin:4px 0 0; line-height:1.5; }
+  details summary { cursor:pointer; color:var(--main); font-weight:700; font-size:15px; }
+  details[open] summary { margin-bottom:10px; }
+
+  /* 出力（用紙） */
+  .stage { overflow:hidden; }
+  .sheet { background:#fff; color:#000; box-shadow:0 1px 6px rgba(0,0,0,.2); padding:12mm; font-family:"Hiragino Mincho ProN","Yu Mincho","MS PMincho",serif; }
+  .sheet { display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .sheet.land { width:297mm; height:210mm; }
+  .sheet.port { width:210mm; height:297mm; }
+  .sc-grid { flex:1 1 0; min-height:0; display:grid; border-top:1.5px solid #000; border-left:1.5px solid #000; margin-bottom:6mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
+  .sc-grid > div { border-right:1.5px solid #000; border-bottom:1.5px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; padding:1.5mm 1mm; min-width:0; min-height:0; overflow:hidden; white-space:pre-line; line-height:1.4; font-size:var(--cf); word-break:keep-all; overflow-wrap:anywhere; }
+  .sc-grid > div.h { background:#e6e6e6; font-weight:700; font-size:var(--hf); padding:2.5mm 1mm; }
+  .sheet[hidden] { display:none; }
+
+  .sc-title { font-size:26pt; font-weight:700; text-align:center; margin:4mm 0 8mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
+  table.sc { width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:6mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
+  table.sc th, table.sc td { border:1.5px solid #000; text-align:center; vertical-align:middle; padding:3mm 1mm; }
+  table.sc th { background:#e6e6e6; font-size:var(--hf); font-weight:700; }
+  table.sc td { font-size:var(--cf); line-height:1.45; height:24mm; white-space:pre-line; word-break:keep-all; overflow-wrap:anywhere; }
+  .sc-note { font-size:13pt; line-height:1.7; margin:2mm 0 0; white-space:pre-line; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
+  .sc-foot { display:flex; justify-content:space-between; align-items:flex-end; gap:10mm; margin-top:10mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
+  .sc-foot .nm { font-size:17pt; font-weight:700; }
+  .sc-foot .ad { font-size:12.5pt; line-height:1.6; text-align:right; }
+
+  .fx-title { font-size:22pt; text-align:center; font-weight:700; letter-spacing:.3em; border:1.5px solid #000; border-bottom:0; padding:4mm 0; margin:0; }
+  table.fx { width:100%; border-collapse:collapse; }
+  table.fx th, table.fx td { border:1.5px solid #000; padding:2.5mm 4mm; font-size:13pt; text-align:left; vertical-align:middle; }
+  table.fx th { width:36mm; font-weight:400; text-align:center; }
+  table.fx td { height:11mm; }
+  .fx-chk { border:1.5px solid #000; border-top:0; padding:2.5mm 4mm; font-size:13pt; display:flex; gap:14mm; justify-content:center; }
+  .fx-body { border:1.5px solid #000; border-top:0; padding:6mm 7mm; font-size:13pt; line-height:1.9; flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+  .fx-body .tx { white-space:pre-wrap; overflow-wrap:anywhere; padding:5mm 4mm; flex:1; }
+  .fx-foot { border:1.5px solid #000; border-top:0; padding:4mm 7mm; font-size:12pt; line-height:1.7; }
+  .fx-foot .nm { font-size:13.5pt; font-weight:700; }
+
+  @media print {
+    body { background:#fff; }
+    header.bar, .forms { display:none !important; }
+    main { display:block; padding:0; }
+    .stage { overflow:visible; height:auto !important; }
+    .sheet { zoom:1 !important; box-shadow:none; padding:0; width:auto !important; }
+    .sheet.land { height:182mm !important; }
+    .sheet.port { height:268mm !important; }
+  }
+</style>
+<style id="pageStyle">@page { size:A4 landscape; margin:12mm; }</style>
+</head>
+<body>
+
+<header class="bar">
+  <h1>訪問予定表・FAX送信票</h1>
+  <div class="tabs">
+    <button type="button" data-tab="sched" class="on">訪問予定表</button>
+    <button type="button" data-tab="fax">FAX送信票</button>
+  </div>
+  <select id="site" class="btn" aria-label="事業所・サテライト"></select>
+  <span class="grow"></span>
+  <button type="button" class="btn main" id="printBtn">印刷・PDFにする</button>
+</header>
+
+<main>
+  <div class="forms">
+
+    <!-- 訪問予定表 -->
+    <section id="form-sched">
+      <div class="panel">
+        <h2>利用者と形式</h2>
+        <label class="f">利用者の名前<input data-k="sched.name" placeholder="例：緑地 花子" autocomplete="off"></label>
+        <div class="row">
+          <label class="f">形式
+            <select data-k="sched.mode" data-re="1">
+              <option value="week">曜日（毎週同じ）</option>
+              <option value="date">日付入り（最大2週間）</option>
+            </select>
+          </label>
+          <label class="f">用紙の向き
+            <select data-k="sched.orient">
+              <option value="land">横</option>
+              <option value="port">縦</option>
+            </select>
+          </label>
+        </div>
+        <div id="weekOpt">
+          <div class="checks" id="wdChecks"></div>
+        </div>
+        <div id="dateOpt" class="row" hidden>
+          <label class="f">はじめの日<input type="date" data-k="sched.start" data-re="1"></label>
+          <label class="f">日数
+            <select data-k="sched.count" data-re="1"></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>訪問の予定</h2>
+        <div id="dayEditor"></div>
+        <p class="hint" id="dayHint"></p>
+      </div>
+
+      <div class="panel">
+        <h2>下に入れる文</h2>
+        <div class="checks" style="flex-direction:column">
+          <label><input type="checkbox" data-k="sched.n1">時間が前後する場合があります</label>
+          <label><input type="checkbox" data-k="sched.n2">担当者が変更になる場合があります</label>
+          <label><input type="checkbox" data-k="sched.n3">月に1回、看護師が訪問します</label>
+        </div>
+        <label class="f">そのほか（自由に書く）<textarea rows="2" data-k="sched.free"></textarea></label>
+      </div>
+    </section>
+
+    <!-- FAX送信票 -->
+    <section id="form-fax" hidden>
+      <div class="panel">
+        <h2>送信先</h2>
+        <label class="f">送信年月日<input type="date" data-k="fax.date"></label>
+        <label class="f">送信先（事業所・病院の名前）<input data-k="fax.toOrg" placeholder="例：〇〇居宅介護支援事業所" autocomplete="off"></label>
+        <div class="row">
+          <label class="f" style="flex:2">宛名<input data-k="fax.toName" placeholder="例：介護支援専門員 〇〇" autocomplete="off"></label>
+          <label class="f">敬称
+            <select data-k="fax.hon"><option>様</option><option>先生</option><option>御中</option><option value="">なし</option></select>
+          </label>
+        </div>
+        <label class="f">発信者（担当者の名前）<input data-k="fax.sender" placeholder="例：丸山敦至" autocomplete="off"></label>
+        <div class="row">
+          <label class="f" style="flex:2">件名（「の件」は自動でつきます）<input data-k="fax.subject" placeholder="例：〇〇 〇〇 様" autocomplete="off"></label>
+          <label class="f">枚数（本紙含）<input type="number" min="1" inputmode="numeric" data-k="fax.pages"></label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" data-k="fax.c1">ご連絡ください</label>
+          <label><input type="checkbox" data-k="fax.c2">ご確認ください</label>
+          <label><input type="checkbox" data-k="fax.c3">ご参考まで</label>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>本文</h2>
+        <div class="checks">
+          <button type="button" class="btn small" data-tpl="doc">書類を送る</button>
+          <button type="button" class="btn small" data-tpl="chg">訪問日時の変更</button>
+          <button type="button" class="btn small" data-tpl="rep">ご報告</button>
+        </div>
+        <label class="f">文面<textarea rows="10" data-k="fax.body" id="faxBody"></textarea></label>
+        <p class="hint">「前略」「いつもお世話になっております。」「今後とも宜しくお願い致します。」は自動で入ります。</p>
+      </div>
+    </section>
+
+    <div class="panel">
+      <h2>保存した内容（このiPadの中だけ）</h2>
+      <div class="row">
+        <select id="savedSel" class="btn" style="flex:2"></select>
+        <button type="button" class="btn" id="loadBtn">開く</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn" id="saveBtn">いまの内容を保存</button>
+        <button type="button" class="btn" id="delBtn">選んだものを消す</button>
+        <button type="button" class="btn" id="clearBtn">入力を空にする</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <details>
+        <summary>事業所・サテライトの連絡先を直す</summary>
+        <label class="f">名前<input data-sf="name"></label>
+        <div class="row">
+          <label class="f">郵便番号<input data-sf="zip" inputmode="numeric"></label>
+          <label class="f">事業所番号<input data-sf="no" inputmode="numeric"></label>
+        </div>
+        <label class="f">住所<input data-sf="addr"></label>
+        <div class="row">
+          <label class="f">TEL<input data-sf="tel" inputmode="tel"></label>
+          <label class="f">FAX<input data-sf="fax" inputmode="tel"></label>
+        </div>
+        <button type="button" class="btn small" id="siteReset">はじめの内容に戻す</button>
+      </details>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="sheet land" id="sheet-sched"></div>
+    <div class="sheet port" id="sheet-fax" hidden></div>
+  </div>
+</main>
+
+<script>
+(function(){
+  'use strict';
+  var KEY = 'houkan-forms-v1';
+  var WD = ['日','月','火','水','木','金','土'];
+  var WD_ORDER = [1,2,3,4,5,6,0];
+  var KINDS = ['看護','リハビリ','お休み','緊急対応のみ','受診',''];
+  var SITES = {
+    toyonaka: { label:'豊中事業所', name:'緑地公園訪問看護ステーション', zip:'561-0872', addr:'大阪府豊中市寺内2-11-27-101', tel:'06-6152-7902', fax:'06-6152-7903', mobile:'080-4494-3131', no:'2764090508' },
+    suita:    { label:'吹田サテライト', name:'緑地公園訪問看護ステーション 吹田サテライト', zip:'565-0831', addr:'大阪府吹田市五月が丘東10-8', tel:'06-6170-7307', fax:'06-6170-7306', mobile:'', no:'2764090508' },
+    ibaraki:  { label:'茨木サテライト', name:'緑地公園訪問看護ステーション 茨木サテライト', zip:'567-0813', addr:'大阪府茨木市大住町11-22', tel:'072-648-7749', fax:'072-648-7849', mobile:'', no:'2764090508' },
+    higashi:  { label:'東淀川サテライト', name:'緑地公園訪問看護ステーション 東淀川サテライト', zip:'533-0032', addr:'大阪府大阪市東淀川区淡路4-5-17', tel:'06-6990-7525', fax:'06-6990-7526', mobile:'', no:'2764090508' }
+  };
+  var TPL = {
+    doc: '下記の書類を送ります。\n\n・\n・\n\nご不明な点がありましたら、ご連絡ください。',
+    chg: '下記のとおり、訪問日時を変更させていただきます。\n\n変更前：\n変更後：\n\nご確認をお願いいたします。',
+    rep: '下記のとおり、ご報告いたします。\n\n・\n・\n'
+  };
+
+  function today(){ var d=new Date(); return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
+  function p2(n){ return (n<10?'0':'')+n; }
+  function blankSched(){ return { name:'', mode:'week', orient:'land', days:[1,2,3,4,5], start:today(), count:'7', cells:{}, n1:true, n2:false, n3:false, free:'' }; }
+  function blankFax(){ return { date:today(), toOrg:'', toName:'', hon:'様', sender:'', subject:'', pages:'1', c1:false, c2:false, c3:false, body:'' }; }
+
+  var S = { tab:'sched', site:'toyonaka', sched:blankSched(), fax:blankFax(), sites:{}, saved:[] };
+  try {
+    var raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (raw) {
+      S.tab = raw.tab || S.tab; S.site = SITES[raw.site] ? raw.site : S.site;
+      S.sched = Object.assign(blankSched(), raw.sched || {});
+      S.fax = Object.assign(blankFax(), raw.fax || {});
+      S.sites = raw.sites || {}; S.saved = raw.saved || [];
+    }
+  } catch(e){}
+  function persist(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+  function $(s){ return document.querySelector(s); }
+  function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function site(){ return Object.assign({}, SITES[S.site], S.sites[S.site] || {}); }
+  function getK(k){ var a=k.split('.'); return S[a[0]][a[1]]; }
+  function setK(k,v){ var a=k.split('.'); S[a[0]][a[1]]=v; }
+  function tm(t){ return t ? t.replace(/^0/,'') : ''; }
+
+  /* ---- 日の一覧 ---- */
+  function dayList(){
+    var s=S.sched, out=[];
+    if (s.mode==='week') {
+      WD_ORDER.forEach(function(d){ if (s.days.indexOf(d)>=0) out.push({ key:'w'+d, label:WD[d], full:WD[d]+'曜日' }); });
+      return out;
+    }
+    if (!s.start) return out;
+    var a=s.start.split('-').map(Number), n=Math.max(1, Math.min(14, parseInt(s.count,10)||7));
+    for (var i=0;i<n;i++){
+      var dt=new Date(a[0], a[1]-1, a[2]+i);
+      var lab=(dt.getMonth()+1)+'/'+dt.getDate()+'（'+WD[dt.getDay()]+'）';
+      out.push({ key:dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate()), label:lab, full:lab });
+    }
+    return out;
+  }
+  function cellsOf(key){ return S.sched.cells[key] || []; }
+
+  /* ---- 入力欄（予定） ---- */
+  function renderDays(){
+    var s=S.sched;
+    $('#weekOpt').hidden = s.mode!=='week';
+    $('#dateOpt').hidden = s.mode!=='date';
+    $('#wdChecks').innerHTML = WD_ORDER.map(function(d){
+      return '<label><input type="checkbox" data-wd="'+d+'"'+(s.days.indexOf(d)>=0?' checked':'')+'>'+WD[d]+'</label>';
+    }).join('');
+    var days=dayList();
+    $('#dayHint').textContent = days.length ? '同じ日に2件あるときは「追加」をもう一度押します。' : '曜日（または はじめの日）を選ぶと、ここに入力欄が出ます。';
+    $('#dayEditor').innerHTML = days.map(function(d){
+      var rows = cellsOf(d.key).map(function(e,i){
+        return '<div class="ent">'
+          + '<input type="time" aria-label="開始" data-day="'+d.key+'" data-i="'+i+'" data-f="time" value="'+esc(e.time)+'">'
+          + '<input type="time" aria-label="終了（なくてもよい）" data-day="'+d.key+'" data-i="'+i+'" data-f="end" value="'+esc(e.end)+'">'
+          + '<select aria-label="内容" data-day="'+d.key+'" data-i="'+i+'" data-f="kind">'
+          + KINDS.map(function(k){ return '<option value="'+k+'"'+(e.kind===k?' selected':'')+'>'+(k||'（書かない）')+'</option>'; }).join('')
+          + '</select>'
+          + '<input aria-label="担当など" placeholder="担当など（例：高田PT）" data-day="'+d.key+'" data-i="'+i+'" data-f="staff" value="'+esc(e.staff)+'" autocomplete="off">'
+          + '<div class="wide"><span class="hint" style="flex:1;margin:0">左：開始　右：終了（なくてもよい）</span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
+          + '</div>';
+      }).join('');
+      return '<div class="day"><div class="dh"><span>'+esc(d.full)+'</span><button type="button" class="btn small" data-act="add" data-day="'+d.key+'">追加</button></div>'+rows+'</div>';
+    }).join('');
+  }
+
+  /* ---- 出力：訪問予定表 ---- */
+  function cellText(e){
+    var t = tm(e.time) ? tm(e.time)+'～'+tm(e.end) : '';
+    return [t, e.kind, e.staff].filter(function(x){ return x && String(x).trim(); }).join('\n');
+  }
+  function renderSched(){
+    var s=S.sched, st=site(), days=dayList(), el=$('#sheet-sched');
+    el.className = 'sheet '+(s.orient==='port'?'port':'land');
+    var groups=[];
+    if (s.mode==='date') { for (var i=0;i<days.length;i+=7) groups.push(days.slice(i,i+7)); }
+    else groups.push(days);
+    var cols = Math.max.apply(null, groups.map(function(g){ return g.length; }).concat([1]));
+    var land = s.orient!=='port';
+    var cf = cols<=3 ? 20 : cols<=5 ? (land?18:14) : (land?15:11);
+    var hf = Math.min(cf+2, 20);
+    var html = '<div class="sc-title">訪問予定表　'+(s.name.trim()?esc(s.name.trim())+'　様':'　　　　　　様')+'</div>';
+    groups.forEach(function(g){
+      if (!g.length) return;
+      var rows = Math.max.apply(null, g.map(function(d){ return cellsOf(d.key).filter(cellText).length; }).concat([1]));
+      html += '<div class="sc-grid" style="--cf:'+cf+'pt;--hf:'+hf+'pt;flex-grow:'+rows+';grid-template-columns:repeat('+g.length+',minmax(0,1fr));grid-template-rows:auto repeat('+rows+',minmax(0,1fr))">'
+        + g.map(function(d){ return '<div class="h">'+esc(d.label)+'</div>'; }).join('');
+      for (var r=0;r<rows;r++){
+        html += g.map(function(d){ var c=cellsOf(d.key).filter(cellText)[r]; return '<div>'+(c?esc(cellText(c)):'')+'</div>'; }).join('');
+      }
+      html += '</div>';
+    });
+    var notes=[];
+    if (s.n1 && s.n2) notes.push('交通事情や事業所の都合により、訪問時間が多少前後する場合や、担当者が変更になる場合があります。\nご理解の程よろしくお願いいたします。');
+    else if (s.n1) notes.push('交通事情や事業所の都合により、訪問時間が多少前後する場合があります。\nご理解の程よろしくお願いいたします。');
+    else if (s.n2) notes.push('事業所の都合により、担当者が変更になる場合があります。\nご理解の程よろしくお願いいたします。');
+    if (s.n3) notes.push('月に1回、看護師が状態の確認と療養の相談のために訪問します。');
+    if (s.free.trim()) notes.push(s.free.trim());
+    html += notes.map(function(n){ return '<p class="sc-note">'+esc(n)+'</p>'; }).join('');
+    html += '<div class="sc-foot"><div class="nm">'+esc(st.name)+'</div><div class="ad">'
+      + (st.zip?'〒'+esc(st.zip)+'　':'')+esc(st.addr)+'<br>TEL：'+esc(st.tel)+'</div></div>';
+    el.innerHTML = html;
+  }
+
+  /* ---- 出力：FAX送信票 ---- */
+  function jdate(v){ if(!v) return '　　　　年　　月　　日'; var a=v.split('-').map(Number); return a[0]+'年 '+a[1]+'月 '+a[2]+'日'; }
+  function renderFax(){
+    var f=S.fax, st=site();
+    var to2 = f.toName.trim() ? esc(f.toName.trim())+(f.hon?'　'+esc(f.hon):'') : (f.hon && !f.toOrg.trim() ? '　　　　　　　　'+esc(f.hon) : '');
+    var to1 = esc(f.toOrg.trim()) + (!f.toName.trim() && f.toOrg.trim() && f.hon==='御中' ? '　御中' : '');
+    if (!f.toName.trim() && f.toOrg.trim() && f.hon==='御中') to2='';
+    var chk = (f.c1||f.c2||f.c3) ? '<div class="fx-chk">'
+      + [['c1','ご連絡ください'],['c2','ご確認ください'],['c3','ご参考まで']].map(function(c){ return '<span>'+(f[c[0]]?'☑':'☐')+' '+c[1]+'</span>'; }).join('')+'</div>' : '';
+    var tels = ['TEL：'+st.tel, st.fax?'FAX：'+st.fax:''].filter(Boolean).join('　　');
+    $('#sheet-fax').innerHTML =
+      '<p class="fx-title">ファクシミリ送信票</p>'
+      + '<table class="fx">'
+      + '<tr><th>送信年月日</th><td>'+jdate(f.date)+'</td></tr>'
+      + '<tr><th>送信先</th><td>'+(to1||'&nbsp;')+(to2?'<br>'+to2:'')+'</td></tr>'
+      + '<tr><th>発信者</th><td>'+esc(st.name)+(f.sender.trim()?'　'+esc(f.sender.trim()):'')+'</td></tr>'
+      + '<tr><th>送信件名</th><td>'+(f.subject.trim()?esc(f.subject.trim()):'　　　　　　　　　　')+' の件</td></tr>'
+      + '<tr><th>送信枚数</th><td>合計 '+(f.pages?esc(f.pages):'　')+' 枚（本紙含）</td></tr>'
+      + '</table>' + chk
+      + '<div class="fx-body"><div>前略</div><div>いつもお世話になっております。</div>'
+      + '<div class="tx">'+esc(f.body)+'</div>'
+      + '<div>今後とも宜しくお願い致します。</div></div>'
+      + '<div class="fx-foot"><div class="nm">'+esc(st.name)+(st.no?'（事業所番号 '+esc(st.no)+'）':'')+'</div>'
+      + '<div>'+(st.zip?'〒'+esc(st.zip)+'　':'')+esc(st.addr)+'</div><div>'+esc(tels)+'</div></div>';
+  }
+
+  /* ---- 画面まわり ---- */
+  function fit(){
+    var sh = S.tab==='sched' ? $('#sheet-sched') : $('#sheet-fax');
+    var wmm = (S.tab==='sched' && S.sched.orient!=='port') ? 297 : 210;
+    var px = wmm * 96 / 25.4, w = $('#stage').clientWidth;
+    sh.style.zoom = Math.min(1, w/px);
+    $('#pageStyle').textContent = '@page { size:A4 '+(wmm===297?'landscape':'portrait')+'; margin:12mm; }';
+  }
+  function renderOut(){ renderSched(); renderFax(); fit(); persist(); }
+  function fillForm(){
+    $$('[data-k]').forEach(function(el){ var v=getK(el.dataset.k); if (el.type==='checkbox') el.checked=!!v; else el.value = v==null?'':v; });
+    var st=site(); $$('[data-sf]').forEach(function(el){ el.value = st[el.dataset.sf] || ''; });
+    $('#site').value = S.site;
+  }
+  function showTab(){
+    $$('.tabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.tab===S.tab); });
+    $('#form-sched').hidden = S.tab!=='sched'; $('#form-fax').hidden = S.tab!=='fax';
+    $('#sheet-sched').hidden = S.tab!=='sched'; $('#sheet-fax').hidden = S.tab!=='fax';
+    renderSaved();
+  }
+  function renderSaved(){
+    var list = S.saved.filter(function(x){ return x.kind===S.tab; });
+    $('#savedSel').innerHTML = list.length ? list.map(function(x){ return '<option value="'+x.id+'">'+esc(x.title)+'</option>'; }).join('') : '<option value="">（まだありません）</option>';
+  }
+  function all(){ fillForm(); renderDays(); showTab(); renderOut(); }
+
+  /* ---- 準備 ---- */
+  $('#site').innerHTML = Object.keys(SITES).map(function(k){ return '<option value="'+k+'">'+SITES[k].label+'</option>'; }).join('');
+  var cnt=''; for (var i=1;i<=14;i++) cnt += '<option value="'+i+'">'+i+'日</option>';
+  $('[data-k="sched.count"]').innerHTML = cnt;
+
+  document.addEventListener('input', function(ev){
+    var el=ev.target;
+    if (el.dataset.k) {
+      setK(el.dataset.k, el.type==='checkbox' ? el.checked : el.value);
+      if (el.dataset.re) renderDays();
+    } else if (el.dataset.wd!==undefined) {
+      var d=+el.dataset.wd, a=S.sched.days.filter(function(x){ return x!==d; }); if (el.checked) a.push(d); S.sched.days=a; renderDays();
+    } else if (el.dataset.day) {
+      S.sched.cells[el.dataset.day][+el.dataset.i][el.dataset.f] = el.value;
+    } else if (el.dataset.sf) {
+      (S.sites[S.site] = S.sites[S.site] || {})[el.dataset.sf] = el.value;
+    } else if (el.id==='site') { S.site = el.value; fillForm(); }
+    else return;
+    renderOut();
+  });
+  document.addEventListener('click', function(ev){
+    var b=ev.target.closest('button'); if (!b) return;
+    if (b.dataset.tab) { S.tab=b.dataset.tab; showTab(); renderOut(); }
+    else if (b.dataset.act==='add') { (S.sched.cells[b.dataset.day] = S.sched.cells[b.dataset.day] || []).push({ time:'', end:'', kind:'看護', staff:'' }); renderDays(); renderOut(); }
+    else if (b.dataset.act==='del') { S.sched.cells[b.dataset.day].splice(+b.dataset.i,1); renderDays(); renderOut(); }
+    else if (b.dataset.tpl) { S.fax.body = S.fax.body.trim() ? S.fax.body.replace(/\s+$/,'')+'\n\n'+TPL[b.dataset.tpl] : TPL[b.dataset.tpl]; $('#faxBody').value=S.fax.body; renderOut(); }
+    else if (b.id==='printBtn') { fit(); window.print(); }
+    else if (b.id==='saveBtn') {
+      var title = S.tab==='sched' ? S.sched.name.trim() : [S.fax.toOrg.trim(), S.fax.subject.trim()].filter(Boolean).join('／');
+      if (!title) { alert(S.tab==='sched' ? '利用者の名前を入れてから保存してください。' : '送信先か件名を入れてから保存してください。'); return; }
+      title += '（'+SITES[S.site].label+'）';
+      S.saved = S.saved.filter(function(x){ return !(x.kind===S.tab && x.title===title); });
+      S.saved.unshift({ id:String(Date.now()), kind:S.tab, title:title, site:S.site, data:JSON.parse(JSON.stringify(S[S.tab])) });
+      renderSaved(); persist(); alert('保存しました：'+title);
+    }
+    else if (b.id==='loadBtn') {
+      var x = S.saved.filter(function(y){ return y.id===$('#savedSel').value; })[0]; if (!x) return;
+      S[x.kind] = Object.assign(x.kind==='sched'?blankSched():blankFax(), JSON.parse(JSON.stringify(x.data))); S.site = x.site; all();
+    }
+    else if (b.id==='delBtn') {
+      var id=$('#savedSel').value; if (!id) return;
+      if (!confirm('選んだものを消します。元に戻せません。よろしいですか？')) return;
+      S.saved = S.saved.filter(function(y){ return y.id!==id; }); renderSaved(); persist();
+    }
+    else if (b.id==='clearBtn') {
+      if (!confirm('いまの入力を空にします。保存した内容は消えません。よろしいですか？')) return;
+      S[S.tab] = S.tab==='sched' ? blankSched() : blankFax(); all();
+    }
+    else if (b.id==='siteReset') { delete S.sites[S.site]; fillForm(); renderOut(); }
+  });
+  window.addEventListener('resize', fit);
+  window.addEventListener('beforeprint', fit);
+
+  all();
+})();
+</script>
+</body>
+</html>
