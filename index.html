@@ -50,53 +50,60 @@
   details summary { cursor:pointer; color:var(--main); font-weight:700; font-size:15px; }
   details[open] summary { margin-bottom:10px; }
 
-  /* 出力（用紙） */
-  .stage { overflow:hidden; }
-  .sheet { background:#fff; color:#000; box-shadow:0 1px 6px rgba(0,0,0,.2); padding:12mm; font-family:"Hiragino Mincho ProN","Yu Mincho","MS PMincho",serif; }
-  .sheet { display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  .sheet.land { width:297mm; height:192.5mm; }
-  .sheet.port { width:210mm; height:282mm; }
-  .sc-grid { flex:1 1 0; min-height:0; display:grid; border-top:1.5px solid #000; border-left:1.5px solid #000; margin-bottom:6mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
-  .sc-grid > div { border-right:1.5px solid #000; border-bottom:1.5px solid #000; display:flex; align-items:center; justify-content:center; text-align:center; padding:1.5mm 1mm; min-width:0; min-height:0; overflow:hidden; white-space:pre-line; line-height:1.4; font-size:var(--cf); word-break:keep-all; overflow-wrap:anywhere; }
-  .sc-grid > div.h { background:#e6e6e6; font-weight:700; font-size:var(--hf); padding:2.5mm 1mm; }
+  /* 出力（用紙）：大きさはすべて用紙の幅に対する割合で決める。画面と印刷が同じ形になる */
+  .stage { container-type:inline-size; min-width:0; }
+  .sheet { --mm:0.6mm; width:100%; background:#fff; color:#000; box-shadow:0 1px 6px rgba(0,0,0,.2); padding:calc(10 * var(--mm)); overflow:hidden;
+    font-family:"Hiragino Mincho ProN","Yu Mincho","MS PMincho",serif; display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .sheet.port { aspect-ratio:0.72 / 1; }
+  .sheet.land { aspect-ratio:1 / 0.72; }
+  @supports (width:1cqw) {
+    .sheet.port { --mm:calc(100cqw / 210); }
+    .sheet.land { --mm:calc(100cqw / 297); }
+  }
+  .sheet.long { aspect-ratio:auto; overflow:visible; }
   .sheet[hidden] { display:none; }
+  .gothic, .sc-title, .sc-grid, .sc-note, .sc-foot { font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif; }
 
-  .sc-title { font-size:26pt; font-weight:700; text-align:center; margin:4mm 0 8mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
-  table.sc { width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:6mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
-  table.sc th, table.sc td { border:1.5px solid #000; text-align:center; vertical-align:middle; padding:3mm 1mm; }
-  table.sc th { background:#e6e6e6; font-size:var(--hf); font-weight:700; }
-  table.sc td { font-size:var(--cf); line-height:1.45; height:24mm; white-space:pre-line; word-break:keep-all; overflow-wrap:anywhere; }
-  .sc-note { font-size:13pt; line-height:1.7; margin:2mm 0 0; white-space:pre-line; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
-  .sc-foot { display:flex; justify-content:space-between; align-items:flex-end; gap:10mm; margin-top:10mm; font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif; }
-  .sc-foot .nm { font-size:17pt; font-weight:700; }
-  .sc-foot .ad { font-size:12.5pt; line-height:1.6; text-align:right; }
+  .sc-title { font-size:calc(9.2 * var(--mm)); font-weight:700; text-align:center; margin:calc(2 * var(--mm)) 0 calc(6 * var(--mm)); }
+  .sc-grid { flex:1 1 0; min-height:0; display:grid; border-top:calc(.5 * var(--mm)) solid #000; border-left:calc(.5 * var(--mm)) solid #000; margin-bottom:calc(5 * var(--mm)); }
+  .sc-grid > div { border-right:calc(.5 * var(--mm)) solid #000; border-bottom:calc(.5 * var(--mm)) solid #000; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:calc(1.2 * var(--mm)) calc(.8 * var(--mm)); min-width:0; min-height:0; overflow:hidden; line-height:1.4; font-size:calc(var(--cf) * 0.3528 * var(--mm)); white-space:nowrap; }
+  .sc-grid.wrap > div { white-space:normal; overflow-wrap:anywhere; }
+  .sc-grid.wrap > div > span { max-width:100%; }
+  .sc-grid > div.h { background:#e6e6e6; font-weight:700; font-size:calc(var(--hf) * 0.3528 * var(--mm)); padding:calc(2.2 * var(--mm)) calc(.8 * var(--mm)); }
+  .sc-note { font-size:calc(4.6 * var(--mm)); line-height:1.6; margin:calc(1.5 * var(--mm)) 0 0; white-space:pre-line; }
+  .sc-foot { display:flex; justify-content:space-between; align-items:flex-end; gap:calc(8 * var(--mm)); margin-top:calc(5 * var(--mm)); }
+  .sc-foot .nm { font-size:calc(6 * var(--mm)); font-weight:700; }
+  .sc-foot .ad { font-size:calc(4.4 * var(--mm)); line-height:1.5; text-align:right; }
+  .sc-foot .tel { font-size:calc(8.5 * var(--mm)); font-weight:700; line-height:1.3; white-space:nowrap; }
 
-  .fx-title { font-size:22pt; text-align:center; font-weight:700; letter-spacing:.3em; border:1.5px solid #000; border-bottom:0; padding:4mm 0; margin:0; }
+  .fx-title { font-size:calc(6.3 * var(--mm)); text-align:center; font-weight:700; letter-spacing:.3em; border:calc(.5 * var(--mm)) solid #000; border-bottom:0; padding:calc(2.5 * var(--mm)) 0; margin:0; }
   table.fx { width:100%; border-collapse:collapse; }
-  table.fx th, table.fx td { border:1.5px solid #000; padding:2.5mm 4mm; font-size:13pt; text-align:left; vertical-align:middle; }
-  table.fx th { width:36mm; font-weight:400; text-align:center; }
-  table.fx td { height:11mm; }
-  .fx-chk { border:1.5px solid #000; border-top:0; padding:2.5mm 4mm; font-size:13pt; display:flex; gap:14mm; justify-content:center; }
-  .fx-body { border:1.5px solid #000; border-top:0; padding:6mm 7mm; font-size:13pt; line-height:1.9; flex:1 1 0; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
-  .fx-body .tx { white-space:pre-wrap; overflow-wrap:anywhere; padding:5mm 4mm; flex:1 0 auto; }
-  .fx-foot { border:1.5px solid #000; border-top:0; padding:4mm 7mm; font-size:12pt; line-height:1.7; }
-  .fx-foot .nm { font-size:13.5pt; font-weight:700; }
+  table.fx th, table.fx td { border:calc(.5 * var(--mm)) solid #000; padding:calc(1.3 * var(--mm)) calc(3.5 * var(--mm)); font-size:calc(4 * var(--mm)); line-height:1.4; text-align:left; vertical-align:middle; }
+  table.fx th { width:calc(32 * var(--mm)); font-weight:400; text-align:center; }
+  .fx-chk { border:calc(.5 * var(--mm)) solid #000; border-top:0; padding:calc(1.5 * var(--mm)) calc(4 * var(--mm)); font-size:calc(4 * var(--mm)); display:flex; gap:calc(12 * var(--mm)); justify-content:center; }
+  .cb { display:inline-block; width:1em; height:1em; border:calc(.4 * var(--mm)) solid #000; vertical-align:-0.14em; margin-right:.4em; text-align:center; line-height:.9; font-weight:700; }
+  .fx-body { border:calc(.5 * var(--mm)) solid #000; border-top:0; padding:calc(4 * var(--mm)) calc(6 * var(--mm)); font-size:calc(var(--fs, 12) * 0.3528 * var(--mm)); line-height:var(--lh, 1.75);
+    flex:1 1 0; min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+  .fx-body .tx { white-space:pre-wrap; overflow-wrap:anywhere; padding:calc(3 * var(--mm)); flex:1 0 auto; }
+  .sheet.long .fx-body { flex:none; overflow:visible; }
+  .fx-foot { border:calc(.5 * var(--mm)) solid #000; border-top:0; padding:calc(3 * var(--mm)) calc(6 * var(--mm)); font-size:calc(4 * var(--mm)); line-height:1.6; }
+  .fx-foot .nm { font-size:calc(4.6 * var(--mm)); font-weight:700; }
 
+  /* 用紙の余白を0にして、ブラウザが足す日時・URLの行を出さない。余白は用紙の中（.sheet の padding）でとる */
   @media print {
-    body { background:#fff; }
+    html, body { background:#fff; margin:0; padding:0; }
     header.bar, .forms, .sa-note { display:none !important; }
     main { display:block; padding:0; }
-    .stage { overflow:visible; height:auto !important; }
-    .sheet { zoom:1 !important; box-shadow:none; padding:0; width:auto !important; }
-    .sheet { min-height:0; overflow:hidden; break-inside:avoid; page-break-inside:avoid; }
-    .sheet.land { height:auto !important; aspect-ratio:1.62 / 1; }
-    .sheet.port { height:auto !important; aspect-ratio:0.72 / 1; }
+    .sheet { box-shadow:none; break-inside:avoid; page-break-inside:avoid; }
+    .sheet.long { break-inside:auto; page-break-inside:auto; padding:0; }
     /* 横の予定表は、縦の用紙の上で90度回して刷る（印刷の画面で向きを変えなくてよい） */
-    .stage.rot { position:relative; width:100%; height:auto !important; aspect-ratio:0.72 / 1; overflow:hidden !important; }
-    .stage.rot .sheet.land { position:absolute; top:0; left:100%; width:138.889% !important; height:auto !important; aspect-ratio:1 / 0.72; transform:rotate(90deg); transform-origin:top left; }
+    .stage.rot { position:relative; width:100%; aspect-ratio:0.72 / 1; overflow:hidden; }
+    .stage.rot .sheet.land { position:absolute; top:0; left:100%; width:138.889%; transform:rotate(90deg); transform-origin:top left; }
+    @supports (width:1cqw) { .stage.rot .sheet.land { --mm:calc(138.889cqw / 297); } }
   }
 </style>
-<style id="pageStyle">@page { size:A4 landscape; margin:12mm; }</style>
+<style id="pageStyle">@page { size:A4 portrait; margin:0; }</style>
 </head>
 <body>
 
@@ -194,8 +201,8 @@
           <button type="button" class="btn small" data-tpl="rep">ご報告</button>
         </div>
         <label class="f">文面<textarea rows="10" data-k="fax.body" id="faxBody"></textarea></label>
-        <p class="hint">「前略」「いつもお世話になっております。」「今後とも宜しくお願い致します。」は自動で入ります。文章が長いときは、1枚に収まるように文字が自動で小さくなります。</p>
-        <p class="hint" id="faxWarn" hidden style="color:#b00020;font-weight:700">文章が長く、1枚に収まっていません。文を減らすか、2枚に分けてください。</p>
+        <p class="hint">「前略」「いつもお世話になっております。」「今後とも宜しくお願い致します。」は自動で入ります。文章が長いときは、文字が自動で少し小さくなります。それでも入らないときは、2枚目に続けて印刷されます。</p>
+        <p class="hint" id="faxWarn" hidden style="color:#b00020;font-weight:700">文章が長いので、2枚目に続けて印刷されます。</p>
       </div>
     </section>
 
@@ -342,10 +349,11 @@
   }
 
   /* ---- 出力：訪問予定表 ---- */
-  function cellText(e){
+  function cellLines(e){
     var t = tm(e.time) ? tm(e.time)+'～'+tm(e.end) : '';
-    return [t, e.kind, e.staff, e.note].filter(function(x){ return x && String(x).trim(); }).join('\n');
+    return [t, e.kind, e.staff, e.note].filter(function(x){ return x && String(x).trim(); });
   }
+  function cellText(e){ return cellLines(e).join('\n'); }
   function renderSched(){
     var s=S.sched, st=site(), days=dayList(), el=$('#sheet-sched');
     el.className = 'sheet '+(s.orient==='port'?'port':'land');
@@ -360,10 +368,13 @@
     groups.forEach(function(g){
       if (!g.length) return;
       var rows = Math.max.apply(null, g.map(function(d){ return cellsOf(d.key).filter(cellText).length; }).concat([1]));
-      html += '<div class="sc-grid" style="--cf:'+cf+'pt;--hf:'+hf+'pt;flex-grow:'+rows+';grid-template-columns:repeat('+g.length+',minmax(0,1fr));grid-template-rows:auto repeat('+rows+',minmax(0,1fr))">'
+      html += '<div class="sc-grid" style="--cf:'+cf+';--hf:'+hf+';flex-grow:'+rows+';grid-template-columns:repeat('+g.length+',minmax(0,1fr));grid-template-rows:auto repeat('+rows+',minmax(0,1fr))">'
         + g.map(function(d){ return '<div class="h">'+esc(d.label)+'</div>'; }).join('');
       for (var r=0;r<rows;r++){
-        html += g.map(function(d){ var c=cellsOf(d.key).filter(cellText)[r]; return '<div>'+(c?esc(cellText(c)):'')+'</div>'; }).join('');
+        html += g.map(function(d){
+          var c=cellsOf(d.key).filter(cellText)[r];
+          return '<div>'+(c ? cellLines(c).map(function(l){ return '<span>'+esc(l)+'</span>'; }).join('') : '')+'</div>';
+        }).join('');
       }
       html += '</div>';
     });
@@ -375,7 +386,7 @@
     if (s.free.trim()) notes.push(s.free.trim());
     html += notes.map(function(n){ return '<p class="sc-note">'+esc(n)+'</p>'; }).join('');
     html += '<div class="sc-foot"><div class="nm">'+esc(st.name)+'</div><div class="ad">'
-      + (st.zip?'〒'+esc(st.zip)+'　':'')+esc(st.addr)+'<br>TEL：'+esc(st.tel)+'</div></div>';
+      + (st.zip?'〒'+esc(st.zip)+'　':'')+esc(st.addr)+'<div class="tel">TEL：'+esc(st.tel)+'</div></div></div>';
     el.innerHTML = html;
   }
 
@@ -387,8 +398,9 @@
     var to1 = esc(f.toOrg.trim()) + (!f.toName.trim() && f.toOrg.trim() && f.hon==='御中' ? '　御中' : '');
     if (!f.toName.trim() && f.toOrg.trim() && f.hon==='御中') to2='';
     var chk = (f.c1||f.c2||f.c3) ? '<div class="fx-chk">'
-      + [['c1','ご連絡ください'],['c2','ご確認ください'],['c3','ご参考まで']].map(function(c){ return '<span>'+(f[c[0]]?'☑':'☐')+' '+c[1]+'</span>'; }).join('')+'</div>' : '';
+      + [['c1','ご連絡ください'],['c2','ご確認ください'],['c3','ご参考まで']].map(function(c){ return '<span><span class="cb gothic">'+(f[c[0]]?'&#10003;&#65038;':'')+'</span>'+c[1]+'</span>'; }).join('')+'</div>' : '';
     var tels = ['TEL：'+st.tel, st.fax?'FAX：'+st.fax:''].filter(Boolean).join('　　');
+    $('#sheet-fax').className = 'sheet port';
     $('#sheet-fax').innerHTML =
       '<p class="fx-title">ファクシミリ送信票</p>'
       + '<table class="fx">'
@@ -407,28 +419,38 @@
 
   /* ---- 画面まわり ---- */
   function fit(){
-    var sh = S.tab==='sched' ? $('#sheet-sched') : $('#sheet-fax');
-    var wmm = (S.tab==='sched' && S.sched.orient!=='port') ? 297 : 210;
-    var px = wmm * 96 / 25.4, w = $('#stage').clientWidth;
-    sh.style.zoom = Math.min(1, w/px);
-    $('#stage').classList.toggle('rot', wmm===297);
-    $('#pageStyle').textContent = '@page { size:A4 portrait; margin:12mm; }';
+    $('#stage').classList.toggle('rot', S.tab==='sched' && S.sched.orient!=='port');
   }
+  /* 枠に入りきらないときは文字を小さくする。FAXはそれでも入らなければ2枚目に続ける */
   function shrink(){
     if (S.tab==='fax') {
-      var b=$('#sheet-fax .fx-body'), fs=13;
-      b.style.fontSize=''; b.style.lineHeight='';
-      while (b.scrollHeight>b.clientHeight+1 && fs>8) { fs-=0.5; b.style.fontSize=fs+'pt'; b.style.lineHeight = fs<11 ? '1.5' : '1.7'; }
-      $('#faxWarn').hidden = !(b.scrollHeight>b.clientHeight+1);
+      var sh=$('#sheet-fax'), b=sh.querySelector('.fx-body'), fs=12;
+      function over(){ return b.scrollHeight > b.clientHeight+1; }
+      while (over() && fs>9) { fs-=0.5; b.style.setProperty('--fs', fs); b.style.setProperty('--lh', fs<10.5 ? 1.5 : 1.65); }
+      var long = over();
+      if (long) { b.style.setProperty('--fs', 10.5); b.style.setProperty('--lh', 1.65); sh.classList.add('long'); }
+      $('#faxWarn').hidden = !long;
     } else {
       $$('#sheet-sched .sc-grid').forEach(function(g){
         var cf=parseFloat(g.style.getPropertyValue('--cf'))||14;
-        function over(){ return Array.prototype.some.call(g.children, function(c){ return c.scrollHeight>c.clientHeight+1 || c.scrollWidth>c.clientWidth+1; }); }
-        while (over() && cf>8) { cf-=1; g.style.setProperty('--cf', cf+'pt'); }
+        function over(){
+          return Array.prototype.some.call(g.children, function(c){
+            if (c.scrollHeight > c.clientHeight+1) return true;
+            var w=c.clientWidth - 2*parseFloat(getComputedStyle(c).paddingLeft);
+            return Array.prototype.some.call(c.children, function(sp){ return sp.scrollWidth > w+1; });
+          });
+        }
+        while (over() && cf>10) { cf-=0.5; g.style.setProperty('--cf', cf); }
+        if (over()) { g.classList.add('wrap'); while (over() && cf>7) { cf-=0.5; g.style.setProperty('--cf', cf); } }
       });
     }
   }
-  function renderOut(){ renderSched(); renderFax(); fit(); shrink(); persist(); }
+  /* 2枚に続くFAXだけは、用紙の上下に余白をとる（ページの切れ目で文字が紙の端にかからないように） */
+  function pageSetup(){
+    var long = S.tab==='fax' && $('#sheet-fax').classList.contains('long');
+    $('#pageStyle').textContent = '@page { size:A4 portrait; margin:'+(long ? '10mm' : '0')+'; }';
+  }
+  function renderOut(){ renderSched(); renderFax(); fit(); shrink(); pageSetup(); persist(); }
   function fillForm(){
     $$('[data-k]').forEach(function(el){ var v=getK(el.dataset.k); if (el.type==='checkbox') el.checked=!!v; else el.value = v==null?'':v; });
     var st=site(); $$('[data-sf]').forEach(function(el){ el.value = st[el.dataset.sf] || ''; });
