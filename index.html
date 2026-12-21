@@ -335,13 +335,12 @@
       var rows = cellsOf(d.key).map(function(e,i){
         return '<div class="ent">'
           + timePick(d.key, i, 'time', e.time, '開始')
-          + timePick(d.key, i, 'end', e.end, '終了')
           + '<select aria-label="内容" data-day="'+d.key+'" data-i="'+i+'" data-f="kind">'
           + KINDS.map(function(k){ return '<option value="'+k+'"'+(e.kind===k?' selected':'')+'>'+k+'</option>'; }).join('')
           + '</select>'
           + '<input aria-label="担当など" placeholder="担当など（例：高田PT）" data-day="'+d.key+'" data-i="'+i+'" data-f="staff" value="'+esc(e.staff)+'" autocomplete="off">'
           + '<div class="wide"><input aria-label="追記" placeholder="追記（例：隔週、第2・4週）" data-day="'+d.key+'" data-i="'+i+'" data-f="note" value="'+esc(e.note)+'" autocomplete="off"></div>'
-          + '<div class="wide"><span class="hint" style="flex:1;margin:0">終了は入れなくてもかまいません</span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
+          + '<div class="wide"><span style="flex:1"></span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
           + '</div>';
       }).join('');
       return '<div class="day"><div class="dh"><span>'+esc(d.full)+'</span><button type="button" class="btn small" data-act="add" data-day="'+d.key+'">追加</button></div>'+rows+'</div>';
@@ -350,7 +349,7 @@
 
   /* ---- 出力：訪問予定表 ---- */
   function cellLines(e){
-    var t = tm(e.time) ? tm(e.time)+'～'+tm(e.end) : '';
+    var t = tm(e.time) ? tm(e.time)+'～' : ''; /* 終了時間は出さない（2026-12-21 丸山さん） */
     return [t, e.kind, e.staff, e.note].filter(function(x){ return x && String(x).trim(); });
   }
   function cellText(e){ return cellLines(e).join('\n'); }
@@ -362,8 +361,9 @@
     else groups.push(days);
     var cols = Math.max.apply(null, groups.map(function(g){ return g.length; }).concat([1]));
     var land = s.orient!=='port';
-    var cf = cols<=3 ? 20 : cols<=5 ? (land?18:14) : (land?15:11);
-    var hf = Math.min(cf+2, 20);
+    /* マスの文字は大きめから始めて、shrink() が「枠に入るいちばん大きい大きさ」まで下げる */
+    var cf = land ? 36 : 30;
+    var hf = cols<=5 ? 22 : (land ? 20 : 15);
     var html = '<div class="sc-title">訪問予定表　'+(s.name.trim()?esc(s.name.trim())+'　様':'　　　　　　様')+'</div>';
     groups.forEach(function(g){
       if (!g.length) return;
@@ -441,8 +441,12 @@
           });
         }
         while (over() && cf>10) { cf-=0.5; g.style.setProperty('--cf', cf); }
+        if (!over()) { cf = Math.max(10, Math.floor(cf*0.94*2)/2); g.style.setProperty('--cf', cf); } /* 枠ぎりぎりにせず、少し余白を残す */
         if (over()) { g.classList.add('wrap'); while (over() && cf>7) { cf-=0.5; g.style.setProperty('--cf', cf); } }
       });
+      /* 2週間ぶんの表は、上下で文字の大きさをそろえる（小さいほうに合わせる） */
+      var gs = $$('#sheet-sched .sc-grid'), mn = Math.min.apply(null, gs.map(function(g){ return parseFloat(g.style.getPropertyValue('--cf')); }));
+      if (gs.length>1) gs.forEach(function(g){ g.style.setProperty('--cf', mn); });
     }
   }
   /* 2枚に続くFAXだけは、用紙の上下に余白をとる（ページの切れ目で文字が紙の端にかからないように） */
