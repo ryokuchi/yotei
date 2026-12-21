@@ -335,12 +335,13 @@
       var rows = cellsOf(d.key).map(function(e,i){
         return '<div class="ent">'
           + timePick(d.key, i, 'time', e.time, '開始')
+          + timePick(d.key, i, 'end', e.end, '終了')
           + '<select aria-label="内容" data-day="'+d.key+'" data-i="'+i+'" data-f="kind">'
           + KINDS.map(function(k){ return '<option value="'+k+'"'+(e.kind===k?' selected':'')+'>'+k+'</option>'; }).join('')
           + '</select>'
           + '<input aria-label="担当など" placeholder="担当など（例：高田PT）" data-day="'+d.key+'" data-i="'+i+'" data-f="staff" value="'+esc(e.staff)+'" autocomplete="off">'
           + '<div class="wide"><input aria-label="追記" placeholder="追記（例：隔週、第2・4週）" data-day="'+d.key+'" data-i="'+i+'" data-f="note" value="'+esc(e.note)+'" autocomplete="off"></div>'
-          + '<div class="wide"><span style="flex:1"></span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
+          + '<div class="wide"><span class="hint" style="flex:1;margin:0">終了は入れなくてもかまいません</span><button type="button" class="btn small" data-act="del" data-day="'+d.key+'" data-i="'+i+'">この行を消す</button></div>'
           + '</div>';
       }).join('');
       return '<div class="day"><div class="dh"><span>'+esc(d.full)+'</span><button type="button" class="btn small" data-act="add" data-day="'+d.key+'">追加</button></div>'+rows+'</div>';
@@ -349,8 +350,9 @@
 
   /* ---- 出力：訪問予定表 ---- */
   function cellLines(e){
-    var t = tm(e.time) ? tm(e.time)+'～' : ''; /* 終了時間は出さない（2026-12-21 丸山さん） */
-    return [t, e.kind, e.staff, e.note].filter(function(x){ return x && String(x).trim(); });
+    /* 終了時間は入れたときだけ、開始の下の行に出す（文字を大きく保つため2行に分ける。2026-12-21 丸山さん） */
+    var t = tm(e.time) ? tm(e.time)+'～' : '', t2 = tm(e.time) && tm(e.end) ? tm(e.end) : '';
+    return [t, t2, e.kind, e.staff, e.note].filter(function(x){ return x && String(x).trim(); });
   }
   function cellText(e){ return cellLines(e).join('\n'); }
   function renderSched(){
@@ -501,8 +503,7 @@
     else if (b.dataset.act==='del') { S.sched.cells[b.dataset.day].splice(+b.dataset.i,1); renderDays(); renderOut(); }
     else if (b.dataset.tpl) { S.fax.body = S.fax.body.trim() ? S.fax.body.replace(/\s+$/,'')+'\n\n'+TPL[b.dataset.tpl] : TPL[b.dataset.tpl]; $('#faxBody').value=S.fax.body; renderOut(); }
     else if (b.id==='printBtn') {
-      fit();
-      try { window.print(); } catch(e) { alert('印刷の画面を開けませんでした。Safariの「共有」→「プリント」を使ってください。'); }
+      printPdf();
     }
     else if (b.id==='saveBtn' || b.id==='saveBtnTop') {
       var title = S.tab==='sched' ? S.sched.name.trim() : [S.fax.toOrg.trim(), S.fax.subject.trim()].filter(Boolean).join('／');
@@ -537,6 +538,116 @@
     else if (b.id==='impBtn') { $('#impFile').value=''; $('#impFile').click(); }
     else if (b.id==='siteReset') { delete S.sites[S.site]; fillForm(); renderOut(); }
   });
+  /* ---- PDFを作る ----
+     iPadのSafariは、ページをそのまま印刷すると日時とURLの行を必ず足す（消す設定がない）。
+     そこで、画面の用紙をそのまま絵にしてPDFにし、そのPDFを印刷してもらう。PDFの印刷には日時・URLが入らない。 */
+  function paintSheet(sheet, targetW){
+    var R = sheet.getBoundingClientRect(), k = targetW / R.width;
+    var cv = document.createElement('canvas'); cv.width = Math.round(targetW); cv.height = Math.round(R.height * k);
+    var c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+    c.scale(k, k); c.translate(-R.left, -R.top);
+    /* 枠線と背景 */
+    Array.prototype.forEach.call(sheet.querySelectorAll('*'), function(el){
+      var cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      if (cs.display==='none' || !r.width || !r.height) return;
+      if (cs.backgroundColor && cs.backgroundColor!=='rgba(0, 0, 0, 0)' && cs.backgroundColor!=='transparent') { c.fillStyle = cs.backgroundColor; c.fillRect(r.left, r.top, r.width, r.height); }
+      [['Top', r.left, r.top, r.width, 0], ['Bottom', r.left, r.bottom, r.width, 0], ['Left', r.left, r.top, 0, r.height], ['Right', r.right, r.top, 0, r.height]].forEach(function(b){
+        var w = parseFloat(cs['border'+b[0]+'Width']) || 0;
+        if (!w || cs['border'+b[0]+'Style']==='none') return;
+        c.fillStyle = cs['border'+b[0]+'Color'];
+        if (b[0]==='Top') c.fillRect(b[1], b[2], b[3], w);
+        else if (b[0]==='Bottom') c.fillRect(b[1], b[2]-w, b[3], w);
+        else if (b[0]==='Left') c.fillRect(b[1], b[2], w, b[4]);
+        else c.fillRect(b[1]-w, b[2], w, b[4]);
+      });
+    });
+    /* 文字：1字ずつ、画面で置かれている位置にそのまま描く */
+    var tw = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT, null), node, range = document.createRange(), lines = [];
+    while ((node = tw.nextNode())) {
+      var txt = node.nodeValue; if (!txt || !txt.trim()) continue;
+      var cs = getComputedStyle(node.parentNode); if (cs.display==='none' || cs.visibility==='hidden') continue;
+      c.font = cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+      c.fillStyle = cs.color; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+      var m = c.measureText('あ'), A = m.fontBoundingBoxAscent, D = m.fontBoundingBoxDescent, ratio = (A && D) ? A/(A+D) : 0.86;
+      for (var i=0; i<txt.length; ) {
+        var cp = txt.codePointAt(i), ch = String.fromCodePoint(cp), n = ch.length;
+        if (/\s/.test(ch)) { i += n; continue; }
+        range.setStart(node, i); range.setEnd(node, i+n);
+        var rs = range.getClientRects(), r = rs.length ? rs[0] : null;
+        if (r && r.width) { c.fillText(ch, r.left, r.top + r.height*ratio); lines.push([r.top - R.top, r.bottom - R.top]); }
+        i += n;
+      }
+    }
+    return { cv:cv, k:k, w:R.width, h:R.height, lines:lines };
+  }
+  function jpegBytes(cv){
+    var b = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]), u = new Uint8Array(b.length);
+    for (var i=0;i<b.length;i++) u[i] = b.charCodeAt(i);
+    return u;
+  }
+  function pdfBlob(pages){
+    var parts = [], off = [], len = 0, enc = new TextEncoder(), n = pages.length, total = 2 + 3*n;
+    function add(x){ var b = typeof x==='string' ? enc.encode(x) : x; parts.push(b); len += b.length; }
+    function obj(i, body){ off[i] = len; add(i+' 0 obj\n'); body(); add('\nendobj\n'); }
+    function f(v){ return (Math.round(v*100)/100).toString(); }
+    add('%PDF-1.4\n');
+    obj(1, function(){ add('<< /Type /Catalog /Pages 2 0 R >>'); });
+    obj(2, function(){ add('<< /Type /Pages /Count '+n+' /Kids ['+pages.map(function(p,i){ return (3+3*i)+' 0 R'; }).join(' ')+'] >>'); });
+    pages.forEach(function(p, i){
+      var a = 3+3*i, cmd = 'q '+f(p.dw)+' 0 0 '+f(p.dh)+' '+f(p.x)+' '+f(p.y)+' cm /Im0 Do Q';
+      obj(a, function(){ add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+f(p.pw)+' '+f(p.ph)+'] /Resources << /XObject << /Im0 '+(a+2)+' 0 R >> >> /Contents '+(a+1)+' 0 R >>'); });
+      obj(a+1, function(){ add('<< /Length '+cmd.length+' >>\nstream\n'+cmd+'\nendstream'); });
+      obj(a+2, function(){ add('<< /Type /XObject /Subtype /Image /Width '+p.w+' /Height '+p.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.jpg.length+' >>\nstream\n'); add(p.jpg); add('\nendstream'); });
+    });
+    var xref = len;
+    add('xref\n0 '+(total+1)+'\n0000000000 65535 f \n');
+    for (var i=1;i<=total;i++) add(('0000000000'+off[i]).slice(-10)+' 00000 n \n');
+    add('trailer\n<< /Size '+(total+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+    return new Blob(parts, { type:'application/pdf' });
+  }
+  function buildPdf(){
+    var isSched = S.tab==='sched', sheet = isSched ? $('#sheet-sched') : $('#sheet-fax');
+    var land = isSched && S.sched.orient!=='port', long = sheet.classList.contains('long');
+    var A4W = 595.28, A4H = 841.89, pw = land ? A4H : A4W, ph = land ? A4W : A4H;
+    var P = paintSheet(sheet, land ? 2339 : 1654), pages = [];
+    function page(cv){
+      var s = Math.min(pw/cv.width, ph/cv.height), dw = cv.width*s, dh = cv.height*s;
+      pages.push({ jpg:jpegBytes(cv), w:cv.width, h:cv.height, pw:pw, ph:ph, dw:dw, dh:dh, x:(pw-dw)/2, y:(ph-dh)/2 });
+    }
+    if (!long) page(P.cv);
+    else {
+      /* 2枚以上に続くFAX：行の途中で切れない所でページを分ける */
+      var pageH = P.w*297/210, pad = P.w*10/210, start = 0, first = true, guard = 0;
+      while (start < P.h - 1 && guard++ < 12) {
+        var top = first ? 0 : pad, limit = start + pageH - top - (first ? pad : 0) - (first ? 0 : pad), cut = Math.min(limit, P.h);
+        if (cut < P.h) P.lines.forEach(function(l){ if (l[0] < cut && l[1] > cut && l[0] > start) cut = Math.min(cut, l[0] - 1); });
+        if (cut <= start + pad) cut = Math.min(limit, P.h);
+        var pc = document.createElement('canvas'); pc.width = P.cv.width; pc.height = Math.round(pageH*P.k);
+        var x = pc.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, pc.width, pc.height);
+        var sh = Math.round((cut - start)*P.k);
+        x.drawImage(P.cv, 0, Math.round(start*P.k), pc.width, sh, 0, Math.round(top*P.k), pc.width, sh);
+        page(pc);
+        start = cut; first = false;
+      }
+    }
+    var nm = (isSched ? '訪問予定表_'+(S.sched.name.trim()||'無題') : 'FAX送信票_'+(S.fax.subject.trim()||S.fax.toOrg.trim()||'無題')).replace(/[\\\/:*?"<>|\s]+/g, '_');
+    return { blob:pdfBlob(pages), name:nm+'.pdf', pages:pages.length };
+  }
+  function printPdf(){
+    var r;
+    try { r = buildPdf(); } catch(e) { alert('PDFを作れませんでした。Safariの「共有」→「プリント」を使ってください。'); return; }
+    var file = null; try { file = new File([r.blob], r.name, { type:'application/pdf' }); } catch(e){}
+    function openIt(){
+      var url = URL.createObjectURL(r.blob), w = window.open(url, '_blank');
+      if (!w) { var a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+    }
+    if (file && navigator.maxTouchPoints>0 && navigator.canShare && navigator.canShare({ files:[file] })) {
+      navigator.share({ files:[file] }).catch(function(err){ if (!err || err.name!=='AbortError') openIt(); });
+    } else openIt();
+  }
+
   /* ---- 控え（書き出し・読み込み） ---- */
   function download(txt, fname){
     var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt], { type:'application/json' })); a.download=fname;
@@ -582,7 +693,6 @@
   window.addEventListener('resize', fit);
   window.addEventListener('beforeprint', fit);
 
-  if (navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) $('#saNote').hidden = false;
   all();
 })();
 </script>
